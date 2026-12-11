@@ -1,6 +1,27 @@
-EV_Patitas/
+# Entorno virtual
 venv/
+.venv/
+env/
+EV_Patitas/
+
+# Python
 __pycache__/
 *.pyc
+
+# Secretos y datos locales
+.env
 db.sqlite3
 media/
+
+# Archivos generados al desplegar
+staticfiles/
+
+# Editor y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Informes locales
+revision_despliegue.csv
+resultados.xml
