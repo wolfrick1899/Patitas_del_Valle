@@ -25,3 +25,8 @@ Thumbs.db
 # Informes locales
 revision_despliegue.csv
 resultados.xml
+
+# Respaldos y exportaciones de la base de datos
+db_respaldo.sqlite3
+datos_patitas.json
+datos_patitas_utf8.json
