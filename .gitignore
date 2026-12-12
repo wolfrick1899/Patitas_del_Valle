@@ -30,3 +30,7 @@ resultados.xml
 db_respaldo.sqlite3
 datos_patitas.json
 datos_patitas_utf8.json
+
+# Informes de verificación y despliegue
+verificacion_sitio.csv
+revision_despliegue.csv
