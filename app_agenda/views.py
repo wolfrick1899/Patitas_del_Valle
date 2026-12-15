@@ -10,12 +10,20 @@ from app_catalogo.models import Servicio
 from app_usuarios.models import Mascota
 
 from .models import Cita
+from app_pedidos import carrito
 
 HORA_APERTURA = 8
 HORA_CIERRE = 17
 DIA_CERRADO = 6
 FORMATO_FECHA = '%Y-%m-%dT%H:%M'
 ESTADOS_CANCELABLES = ('SOLICITADA', 'CONFIRMADA')
+
+
+def errores_cita_en_carrito(request, servicio, fecha_texto):
+    for reserva in carrito.leer_citas(request):
+        if str(reserva.get('servicio_id')) == str(servicio.id) and reserva.get('fecha_hora') == fecha_texto:
+            return ['Ese horario ya está en su carrito para este servicio.']
+    return []
 
 
 def validar_cita(servicio, mascota, fecha_texto):
@@ -69,17 +77,13 @@ def agendar(request, servicio_id):
         }
         elegida = mascotas.filter(id=datos['mascota']).first() if datos['mascota'].isdigit() else None
         fecha_hora, errores = validar_cita(servicio, elegida, datos['fecha_hora'])
+        if not errores:
+            errores.extend(errores_cita_en_carrito(request, servicio, datos['fecha_hora']))
 
         if not errores:
-            Cita.objects.create(
-                cliente=request.user,
-                mascota=elegida,
-                servicio=servicio,
-                fecha_hora=fecha_hora,
-                observaciones=datos['observaciones'],
-            )
-            messages.success(request, 'Su cita fue solicitada. Le confirmaremos pronto.')
-            return redirect('mis_citas')
+            carrito.agregar_cita(request, {'servicio_id': servicio.id, 'mascota_id': elegida.id, 'fecha_hora': datos['fecha_hora'], 'observaciones': datos['observaciones']})
+            messages.success(request, 'La cita de su mascota se agregó al carrito. Se registrará al confirmar y pagar el pedido.')
+            return redirect('ver_carrito')
 
     contexto = {'servicio': servicio, 'mascotas': mascotas, 'datos': datos, 'errores': errores}
     return render(request, 'app_agenda/agendar.html', contexto)

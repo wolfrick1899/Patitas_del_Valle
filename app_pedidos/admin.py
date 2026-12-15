@@ -7,7 +7,7 @@ class DetallePedidoInline(admin.TabularInline):
     model = DetallePedido
     extra = 0
     can_delete = False
-    readonly_fields = ('producto', 'nombre_producto', 'precio_unitario', 'cantidad')
+    readonly_fields = ('producto', 'servicio', 'cita', 'nombre_producto', 'precio_unitario', 'cantidad')
 
 
 @admin.register(Pedido)

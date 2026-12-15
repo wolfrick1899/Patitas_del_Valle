@@ -53,13 +53,10 @@ class CarritoTests(BaseTienda):
     def test_agregar_exige_post(self):
         self.assertEqual(self.client.get(reverse('agregar_al_carrito', args=[self.snack.id])).status_code, 405)
 
-    def test_cantidad_invalida_vale_uno(self):
-        self.agregar(self.snack, 'abc')
-        self.assertEqual(self.en_sesion(), {str(self.snack.id): 1})
-
-    def test_cantidad_cero_o_negativa_vale_uno(self):
-        self.agregar(self.snack, -5)
-        self.assertEqual(self.en_sesion(), {str(self.snack.id): 1})
+    def test_cantidad_invalida_vacia_cero_o_negativa_se_rechaza(self):
+        for valor in ('abc', '', '0', '-5'):
+            self.agregar(self.snack, valor)
+            self.assertEqual(self.en_sesion(), {})
 
     def test_producto_oculto_no_se_agrega(self):
         self.snack.disponible = False
@@ -80,10 +77,16 @@ class CarritoTests(BaseTienda):
         self.client.post(reverse('actualizar_carrito', args=[self.concentrado.id]), {'cantidad': 50})
         self.assertEqual(self.en_sesion()[str(self.concentrado.id)], 1)
 
-    def test_actualizar_a_cero_retira_el_producto(self):
+    def test_actualizar_a_cero_rechaza_y_conserva_el_producto(self):
         self.agregar(self.concentrado, 2)
         self.client.post(reverse('actualizar_carrito', args=[self.concentrado.id]), {'cantidad': 0})
-        self.assertEqual(self.en_sesion(), {})
+        self.assertEqual(self.en_sesion(), {str(self.concentrado.id): 2})
+
+    def test_agregar_rechaza_cantidad_vacia_negativa_y_cero(self):
+        for valor in ('', '-2', '0'):
+            respuesta = self.client.post(reverse('agregar_al_carrito', args=[self.concentrado.id]), {'cantidad': valor})
+            self.assertRedirects(respuesta, reverse('detalle_producto', args=[self.concentrado.id]))
+            self.assertEqual(self.en_sesion(), {})
 
     def test_quitar_producto(self):
         self.agregar(self.concentrado, 1)
@@ -113,7 +116,7 @@ class CarritoTests(BaseTienda):
         self.agregar(self.snack, 1)
         respuesta = self.client.get(reverse('ver_carrito'))
         self.assertContains(respuesta, '$220.000')
-        self.assertContains(respuesta, 'Unidades en el carrito: 3')
+        self.assertContains(respuesta, 'Artículos y citas en el carrito: 3')
 
     def test_carrito_vacio_muestra_aviso(self):
         self.assertContains(self.client.get(reverse('ver_carrito')), 'Su carrito está vacío.')

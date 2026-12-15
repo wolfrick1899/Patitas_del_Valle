@@ -20,7 +20,14 @@ def ver_carrito(request):
 @require_POST
 def agregar_al_carrito(request, id):
     producto = get_object_or_404(Producto, id=id, disponible=True)
-    cantidad = max(1, carrito.entero(request.POST.get('cantidad'), 1))
+    cantidad_texto = request.POST.get('cantidad', '').strip()
+    try:
+        cantidad = int(cantidad_texto)
+    except (TypeError, ValueError):
+        cantidad = 0
+    if cantidad <= 0:
+        messages.error(request, 'Ingrese una cantidad entera mayor que cero.')
+        return redirect('detalle_producto', id=producto.id)
     acumulado = carrito.cantidad_de(request, producto.id)
 
     if acumulado + cantidad > producto.stock:
@@ -39,13 +46,27 @@ def agregar_al_carrito(request, id):
 @require_POST
 def actualizar_carrito(request, id):
     producto = get_object_or_404(Producto, id=id)
-    cantidad = carrito.entero(request.POST.get('cantidad'), 1)
+    cantidad_texto = request.POST.get('cantidad', '').strip()
+    try:
+        cantidad = int(cantidad_texto)
+    except (TypeError, ValueError):
+        cantidad = 0
 
-    if cantidad > producto.stock:
+    if cantidad <= 0:
+        messages.error(request, 'La cantidad debe ser un número entero mayor que cero. Use Quitar para retirar el producto.')
+    elif cantidad > producto.stock:
         messages.error(request, f'Solo hay {producto.stock} unidad(es) de «{producto.nombre}».')
     else:
         carrito.fijar(request, producto.id, cantidad)
         messages.info(request, 'Carrito actualizado.')
+    return redirect('ver_carrito')
+
+
+@require_POST
+@login_required
+def quitar_cita_carrito(request, indice):
+    carrito.quitar_cita(request, indice)
+    messages.info(request, 'La cita fue retirada del carrito.')
     return redirect('ver_carrito')
 
 
@@ -86,7 +107,19 @@ def errores_de_pedido(datos, items):
         errores.append('La dirección de entrega es obligatoria.')
     if datos['metodo_pago'] not in dict(Pedido.METODOS_PAGO):
         errores.append('Seleccione un método de pago válido.')
+    horarios_citas = set()
     for item in items:
+        if item.get('tipo') == 'cita':
+            from app_agenda.views import validar_cita
+            from app_catalogo.models import Servicio
+            servicio = Servicio.objects.filter(id=item['servicio'].id, activo=True).first()
+            fecha, fallos = validar_cita(servicio, item['mascota'], item['fecha_hora']) if servicio else (None, ['El servicio ya no está disponible.'])
+            errores.extend(fallos)
+            clave_horario = (item['servicio'].id, item['fecha_hora'])
+            if clave_horario in horarios_citas:
+                errores.append('No puede agregar dos citas del mismo servicio en el mismo horario.')
+            horarios_citas.add(clave_horario)
+            continue
         producto = item['producto']
         if not producto.disponible:
             errores.append(f'«{producto.nombre}» ya no está disponible.')
@@ -95,28 +128,31 @@ def errores_de_pedido(datos, items):
     return errores
 
 
-def registrar_pedido(usuario, datos, items, total):
+def registrar_pedido(usuario, datos, items, total, request=None):
     with transaction.atomic():
         pedido = Pedido.objects.create(
-            cliente=usuario,
-            direccion_entrega=datos['direccion_entrega'],
-            metodo_pago=datos['metodo_pago'],
-            notas=datos['notas'],
-            total=total,
+            cliente=usuario, direccion_entrega=datos['direccion_entrega'],
+            metodo_pago=datos['metodo_pago'], notas=datos['notas'], total=total,
         )
+        reservas = carrito.leer_citas(request) if request else []
         for item in items:
+            if item.get('tipo') == 'cita':
+                from app_agenda.models import Cita
+                from datetime import datetime
+                from django.utils import timezone
+                reserva = reservas[item['indice']]
+                fecha = timezone.make_aware(datetime.strptime(reserva['fecha_hora'], '%Y-%m-%dT%H:%M'))
+                cita = Cita.objects.create(cliente=usuario, mascota=item['mascota'], servicio=item['servicio'], fecha_hora=fecha, observaciones=item['observaciones'])
+                DetallePedido.objects.create(pedido=pedido, servicio=item['servicio'], cita=cita,
+                    nombre_producto=f"Cita: {item['servicio'].nombre} - {item['mascota'].nombre}",
+                    precio_unitario=item['servicio'].precio, cantidad=1)
+                continue
             producto = item['producto']
-            DetallePedido.objects.create(
-                pedido=pedido,
-                producto=producto,
-                nombre_producto=producto.nombre,
-                precio_unitario=producto.precio,
-                cantidad=item['cantidad'],
-            )
+            DetallePedido.objects.create(pedido=pedido, producto=producto,
+                nombre_producto=producto.nombre, precio_unitario=producto.precio, cantidad=item['cantidad'])
             producto.stock -= item['cantidad']
             producto.save(update_fields=['stock'])
     return pedido
-
 
 @login_required
 def confirmar_pedido(request):
@@ -132,7 +168,7 @@ def confirmar_pedido(request):
         datos = datos_enviados_de_entrega(request.POST)
         errores = errores_de_pedido(datos, items)
         if not errores:
-            pedido = registrar_pedido(request.user, datos, items, total)
+            pedido = registrar_pedido(request.user, datos, items, total, request)
             carrito.vaciar(request)
             messages.success(request, f'¡Gracias por su compra! Su pedido #{pedido.id} fue registrado.')
             return redirect('detalle_pedido', id=pedido.id)

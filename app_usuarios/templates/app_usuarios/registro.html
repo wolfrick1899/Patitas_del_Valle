@@ -8,7 +8,7 @@
     <h1 class="h3 mb-3">Crear cuenta de cliente</h1>
     {% include 'incluidos/errores.html' %}
 
-    <form method="post" novalidate>
+    <form method="post">
       {% csrf_token %}
       <div class="row g-3">
         <div class="col-md-6">
@@ -17,7 +17,7 @@
         </div>
         <div class="col-md-6">
           <label class="form-label" for="last_name">Apellido</label>
-          <input class="form-control" type="text" id="last_name" name="last_name" value="{{ datos.last_name }}">
+          <input class="form-control" type="text" id="last_name" name="last_name" value="{{ datos.last_name }}" required>
         </div>
         <div class="col-md-6">
           <label class="form-label" for="username">Nombre de usuario</label>
@@ -29,15 +29,15 @@
         </div>
         <div class="col-md-6">
           <label class="form-label" for="telefono">Teléfono (solo números)</label>
-          <input class="form-control" type="text" id="telefono" name="telefono" value="{{ datos.telefono }}">
+          <input class="form-control" type="text" id="telefono" name="telefono" value="{{ datos.telefono }}" required>
         </div>
         <div class="col-md-6">
           <label class="form-label" for="barrio">Barrio</label>
-          <input class="form-control" type="text" id="barrio" name="barrio" value="{{ datos.barrio }}">
+          <input class="form-control" type="text" id="barrio" name="barrio" value="{{ datos.barrio }}" required>
         </div>
         <div class="col-12">
           <label class="form-label" for="direccion">Dirección de entrega</label>
-          <input class="form-control" type="text" id="direccion" name="direccion" value="{{ datos.direccion }}">
+          <input class="form-control" type="text" id="direccion" name="direccion" value="{{ datos.direccion }}" required>
         </div>
         <div class="col-md-6">
           <label class="form-label" for="password">Contraseña</label>

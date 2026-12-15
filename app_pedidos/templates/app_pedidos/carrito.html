@@ -14,22 +14,18 @@
     <tbody>
       {% for item in items %}
       <tr>
+        {% if item.tipo == 'cita' %}
+        <td><strong>Cita:</strong> {{ item.servicio.nombre }}<br><small class="text-muted">Mascota: {{ item.mascota.nombre }} · {{ item.fecha_display|date:"d/m/Y H:i" }}</small></td>
+        <td>${{ item.servicio.precio|floatformat:0 }}</td><td>1 cita</td>
+        <td>${{ item.subtotal|floatformat:0 }}</td>
+        <td><form method="post" action="{% url 'quitar_cita_carrito' item.indice %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Quitar</button></form></td>
+        {% else %}
         <td><a href="{% url 'detalle_producto' item.producto.id %}">{{ item.producto.nombre }}</a></td>
         <td>${{ item.producto.precio|floatformat:0 }}</td>
-        <td>
-          <form class="d-flex gap-1" method="post" action="{% url 'actualizar_carrito' item.producto.id %}">
-            {% csrf_token %}
-            <input class="form-control form-control-sm" type="number" name="cantidad" value="{{ item.cantidad }}" min="0">
-            <button class="btn btn-sm btn-outline-secondary" type="submit">Actualizar</button>
-          </form>
-        </td>
+        <td><form class="d-flex gap-1" method="post" action="{% url 'actualizar_carrito' item.producto.id %}">{% csrf_token %}<input class="form-control form-control-sm" type="number" name="cantidad" value="{{ item.cantidad }}" min="1" max="{{ item.producto.stock }}" required><button class="btn btn-sm btn-outline-secondary" type="submit">Actualizar</button></form></td>
         <td>${{ item.subtotal|floatformat:0 }}</td>
-        <td>
-          <form method="post" action="{% url 'quitar_del_carrito' item.producto.id %}">
-            {% csrf_token %}
-            <button class="btn btn-sm btn-outline-danger" type="submit">Quitar</button>
-          </form>
-        </td>
+        <td><form method="post" action="{% url 'quitar_del_carrito' item.producto.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Quitar</button></form></td>
+        {% endif %}
       </tr>
       {% endfor %}
     </tbody>
@@ -39,7 +35,7 @@
   </table>
 </div>
 
-<p class="text-muted">Unidades en el carrito: {{ carrito_cantidad }}</p>
+<p class="text-muted">Artículos y citas en el carrito: {{ carrito_cantidad }}</p>
 
 <div class="d-flex gap-2">
   <a class="btn btn-success" href="{% url 'confirmar_pedido' %}">Confirmar pedido</a>

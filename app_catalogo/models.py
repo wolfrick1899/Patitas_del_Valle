@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.validators import MinValueValidator
 
 
 class Categoria(models.Model):
@@ -17,8 +18,8 @@ class Categoria(models.Model):
 class Producto(models.Model):
     nombre = models.CharField(max_length=120)
     descripcion = models.TextField(blank=True, verbose_name='Descripción')
-    precio = models.DecimalField(max_digits=10, decimal_places=2)
-    stock = models.PositiveIntegerField(default=0, verbose_name='Unidades en inventario')
+    precio = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0.01)])
+    stock = models.PositiveIntegerField(default=0, validators=[MinValueValidator(1)], verbose_name='Unidades en inventario')
     categoria = models.ForeignKey(Categoria, on_delete=models.PROTECT, verbose_name='Categoría')
     imagen = models.ImageField(upload_to='productos/', blank=True)
     disponible = models.BooleanField(default=True)
@@ -41,8 +42,8 @@ class Servicio(models.Model):
     nombre = models.CharField(max_length=120)
     tipo = models.CharField(max_length=12, choices=TIPOS)
     descripcion = models.TextField(blank=True, verbose_name='Descripción')
-    precio = models.DecimalField(max_digits=10, decimal_places=2)
-    duracion_minutos = models.PositiveIntegerField(default=60, verbose_name='Duración (minutos)')
+    precio = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0.01)])
+    duracion_minutos = models.PositiveIntegerField(default=60, validators=[MinValueValidator(1)], verbose_name='Duración (minutos)')
     imagen = models.ImageField(upload_to='servicios/', blank=True)
     activo = models.BooleanField(default=True)
 

@@ -9,6 +9,7 @@
     <p class="text-muted">{{ servicio.get_tipo_display }} · {{ servicio.duracion_minutos }} min · ${{ servicio.precio|floatformat:0 }}</p>
     {% include 'incluidos/errores.html' %}
 
+    <p class="text-muted">El valor de la cita se sumará al carrito y se incluirá en el pedido para su pago.</p>
     <form method="post">
       {% csrf_token %}
       <div class="mb-3">
@@ -30,7 +31,7 @@
         <label class="form-label" for="observaciones">Observaciones (opcional)</label>
         <input class="form-control" type="text" id="observaciones" name="observaciones" value="{{ datos.observaciones }}">
       </div>
-      <button class="btn btn-success" type="submit">Solicitar cita</button>
+      <button class="btn btn-success" type="submit">Agregar cita al carrito</button>
       <a class="btn btn-link" href="{% url 'lista_servicios' %}">Cancelar</a>
     </form>
   </div>

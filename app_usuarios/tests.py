@@ -87,9 +87,10 @@ class RegistroTests(TestCase):
         respuesta = self.enviar(telefono='310-abc')
         self.assertContains(respuesta, 'El teléfono debe contener solo números.')
 
-    def test_telefono_es_opcional(self):
+    def test_telefono_vacio_es_rechazado(self):
         respuesta = self.enviar(telefono='')
-        self.assertRedirects(respuesta, reverse('inicio'))
+        self.assertContains(respuesta, 'El teléfono es obligatorio.')
+        self.assertFalse(User.objects.filter(username='camila').exists())
 
     def test_varios_errores_se_muestran_juntos(self):
         respuesta = self.enviar(first_name='', email='x', password2='distinta')

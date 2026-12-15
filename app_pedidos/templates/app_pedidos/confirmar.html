@@ -12,7 +12,7 @@
     <ul class="list-group mb-2">
       {% for item in items %}
       <li class="list-group-item d-flex justify-content-between">
-        <span>{{ item.cantidad }} × {{ item.producto.nombre }}</span>
+        <span>{% if item.tipo == 'cita' %}Cita: {{ item.servicio.nombre }} para {{ item.mascota.nombre }} ({{ item.fecha_display|date:'d/m/Y H:i' }}){% else %}{{ item.cantidad }} × {{ item.producto.nombre }}{% endif %}</span>
         <span>${{ item.subtotal|floatformat:0 }}</span>
       </li>
       {% endfor %}
@@ -34,7 +34,7 @@
       </div>
       <div class="mb-3">
         <label class="form-label" for="metodo_pago">Método de pago</label>
-        <select class="form-select" id="metodo_pago" name="metodo_pago">
+        <select class="form-select" id="metodo_pago" name="metodo_pago" required>
           {% for codigo, nombre in metodos_pago %}
           <option value="{{ codigo }}" {% if datos.metodo_pago == codigo %}selected{% endif %}>{{ nombre }}</option>
           {% endfor %}

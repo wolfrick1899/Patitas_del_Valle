@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.core.validators import MaxValueValidator
 
 
 class Perfil(models.Model):
@@ -23,7 +24,7 @@ class Mascota(models.Model):
     nombre = models.CharField(max_length=60)
     especie = models.CharField(max_length=5, choices=ESPECIES, default='PERRO')
     raza = models.CharField(max_length=60, blank=True)
-    edad_anios = models.PositiveSmallIntegerField(default=1, verbose_name='Edad (años)')
+    edad_anios = models.PositiveSmallIntegerField(default=1, validators=[MaxValueValidator(40)], verbose_name='Edad (años)')
 
     def __str__(self):
         return f'{self.nombre} ({self.get_especie_display()})'

@@ -7,9 +7,12 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-
 from .models import Mascota, Perfil
 from .permisos import crear_roles
+import logging
+from django.core.mail import send_mail
+
+logger = logging.getLogger(__name__)
 
 CAMPOS_REGISTRO = ('username', 'first_name', 'last_name', 'email', 'telefono', 'direccion', 'barrio')
 CAMPOS_MASCOTA = ('nombre', 'especie', 'raza', 'edad_anios')
@@ -47,8 +50,10 @@ def errores_de_clave(clave, repetida):
 
 def validar_registro(datos, password, password2):
     errores = errores_de_usuario(datos['username'])
-    if not datos['first_name']:
-        errores.append('El nombre es obligatorio.')
+    obligatorios = {'first_name': 'El nombre', 'last_name': 'El apellido', 'telefono': 'El teléfono', 'direccion': 'La dirección', 'barrio': 'El barrio'}
+    for campo, etiqueta in obligatorios.items():
+        if not datos[campo]:
+            errores.append(f'{etiqueta} es obligatorio.')
     errores += errores_de_correo(datos['email'])
     if datos['telefono'] and not datos['telefono'].isdigit():
         errores.append('El teléfono debe contener solo números.')
@@ -108,11 +113,37 @@ def iniciar_sesion(request):
             error = 'Usuario o contraseña incorrectos.'
         else:
             login(request, persona)
-            messages.success(request, f'Hola de nuevo, {persona.first_name or persona.username}.')
-            es_local = url_has_allowed_host_and_scheme(
-                destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+
+            # Enviar aviso de inicio de sesión al cliente
+            if persona.email:
+                try:
+                    nombre = persona.first_name or persona.username
+
+                    send_mail(
+                        subject='Has iniciado sesión en Patitas del Valle',
+                        message=(
+                            f'Hola {nombre},\n\n'
+                            'Te informamos que has iniciado sesión correctamente '
+                            'en Patitas del Valle.\n\n'
+                            'Si no reconoces este acceso, te recomendamos cambiar '
+                            'tu contraseña y comunicarte con nuestro equipo.\n\n'
+                            'Este es un mensaje automático. Por favor, no respondas.'
+                        ),
+                        from_email=None,
+                        recipient_list=[persona.email],
+                        fail_silently=False,
+                    )
+
+                except Exception:
+                    logger.exception(
+                        'No se pudo enviar el aviso de inicio de sesión a %s',
+                        persona.email
+                    )
+
+            messages.success(
+                request,
+                f'Hola de nuevo, {persona.first_name or persona.username}.'
             )
-            return redirect(destino if destino and es_local else 'inicio')
 
     return render(request, 'app_usuarios/login.html', {'error': error, 'siguiente': destino})
 

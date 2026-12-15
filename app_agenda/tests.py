@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from app_catalogo.models import Servicio
 from app_usuarios.models import Mascota
+from app_pedidos.models import Pedido, DetallePedido
 
 from .models import Cita
 from .views import validar_cita
@@ -65,18 +66,39 @@ class AgendarTests(BaseAgenda):
         self.assertContains(respuesta, 'Rocky')
         self.assertNotContains(respuesta, 'Luna')
 
-    def test_cita_valida_queda_solicitada(self):
+    def test_cita_se_agrega_al_carrito_y_se_registra_al_confirmar_pedido(self):
+        self.client.force_login(self.marta)
+        fecha = en_texto(fecha_futura(1))
+        respuesta = self.solicitar(fecha)
+        self.assertRedirects(respuesta, reverse('ver_carrito'))
+        self.assertEqual(Cita.objects.count(), 0)
+        self.assertContains(self.client.get(reverse('ver_carrito')), '$65.000')
+
+        respuesta = self.client.post(reverse('confirmar_pedido'), {
+            'direccion_entrega': 'Calle 10 # 20-30',
+            'metodo_pago': 'CONTRAENTREGA',
+            'notas': '',
+        })
+        pedido = Pedido.objects.get()
+        cita = Cita.objects.get()
+        detalle = DetallePedido.objects.get(pedido=pedido)
+        self.assertRedirects(respuesta, reverse('detalle_pedido', args=[pedido.id]))
+        self.assertEqual(pedido.total, 65000)
+        self.assertEqual((cita.mascota, cita.servicio), (self.rocky, self.bano))
+        self.assertEqual((detalle.servicio, detalle.cita, detalle.precio_unitario), (self.bano, cita, 65000))
+        self.assertEqual(self.client.session.get('carrito_citas'), [])
+
+    def test_cita_valida_se_agrega_al_carrito_sin_registrarse_aun(self):
         self.client.force_login(self.marta)
         respuesta = self.solicitar(en_texto(fecha_futura(1)))
-        self.assertRedirects(respuesta, reverse('mis_citas'))
-        cita = Cita.objects.get()
-        self.assertEqual((cita.estado, cita.cliente, cita.mascota), ('SOLICITADA', self.marta, self.rocky))
-        self.assertEqual(timezone.localtime(cita.fecha_hora).hour, 10)
+        self.assertRedirects(respuesta, reverse('ver_carrito'))
+        self.assertEqual(Cita.objects.count(), 0)
+        self.assertEqual(len(self.client.session['carrito_citas']), 1)
 
     def test_sabado_a_media_manana_es_valido(self):
         self.client.force_login(self.marta)
         respuesta = self.solicitar(en_texto(fecha_futura(5, hora=11, minuto=30)))
-        self.assertRedirects(respuesta, reverse('mis_citas'))
+        self.assertRedirects(respuesta, reverse('ver_carrito'))
 
     def test_domingo_rechazado(self):
         self.client.force_login(self.marta)
@@ -97,7 +119,7 @@ class AgendarTests(BaseAgenda):
     def test_ultima_cita_a_las_cuatro_y_media(self):
         self.client.force_login(self.marta)
         respuesta = self.solicitar(en_texto(fecha_futura(2, hora=16, minuto=30)))
-        self.assertRedirects(respuesta, reverse('mis_citas'))
+        self.assertRedirects(respuesta, reverse('ver_carrito'))
 
     def test_minutos_distintos_de_cero_o_treinta(self):
         self.client.force_login(self.marta)
@@ -131,32 +153,32 @@ class AgendarTests(BaseAgenda):
 
 
 class CupoTests(BaseAgenda):
-    def test_mismo_servicio_y_hora_no_se_repite(self):
+    def test_mismo_servicio_y_hora_no_se_agrega_dos_veces_al_carrito(self):
         fecha = en_texto(fecha_futura(3))
         self.client.force_login(self.marta)
         self.solicitar(fecha)
-        self.client.force_login(self.jorge)
-        respuesta = self.solicitar(fecha, mascota=self.luna)
-        self.assertContains(respuesta, 'Ese horario ya está reservado')
-        self.assertEqual(Cita.objects.count(), 1)
+        respuesta = self.solicitar(fecha)
+        self.assertContains(respuesta, 'Ese horario ya está en su carrito')
+        self.assertEqual(Cita.objects.count(), 0)
+        self.assertEqual(len(self.client.session['carrito_citas']), 1)
 
     def test_otro_servicio_a_la_misma_hora_si_se_permite(self):
         fecha = en_texto(fecha_futura(3))
         self.client.force_login(self.marta)
         self.solicitar(fecha)
-        self.client.force_login(self.jorge)
-        self.solicitar(fecha, mascota=self.luna, servicio=self.paseo)
-        self.assertEqual(Cita.objects.count(), 2)
+        self.solicitar(fecha, servicio=self.paseo)
+        self.assertEqual(len(self.client.session['carrito_citas']), 2)
 
     def test_cita_cancelada_libera_el_horario(self):
-        fecha = en_texto(fecha_futura(4))
+        fecha = fecha_futura(4)
+        cita = Cita.objects.create(cliente=self.marta, mascota=self.rocky, servicio=self.bano, fecha_hora=fecha)
         self.client.force_login(self.marta)
-        self.solicitar(fecha)
-        self.client.post(reverse('cancelar_cita', args=[Cita.objects.get().id]))
+        self.client.post(reverse('cancelar_cita', args=[cita.id]))
 
         self.client.force_login(self.jorge)
-        self.solicitar(fecha, mascota=self.luna)
-        self.assertEqual(Cita.objects.exclude(estado='CANCELADA').count(), 1)
+        respuesta = self.solicitar(en_texto(fecha), mascota=self.luna)
+        self.assertRedirects(respuesta, reverse('ver_carrito'))
+        self.assertEqual(Cita.objects.filter(estado='CANCELADA').count(), 1)
 
 
 class ValidarCitaTests(BaseAgenda):
