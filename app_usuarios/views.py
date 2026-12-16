@@ -114,7 +114,7 @@ def iniciar_sesion(request):
         else:
             login(request, persona)
 
-            # Enviar aviso de inicio de sesión al cliente
+            # Enviar aviso de inicio de sesion al cliente
             if persona.email:
                 try:
                     nombre = persona.first_name or persona.username
@@ -144,6 +144,8 @@ def iniciar_sesion(request):
                 request,
                 f'Hola de nuevo, {persona.first_name or persona.username}.'
             )
+
+            return redirect('inicio')
 
     return render(request, 'app_usuarios/login.html', {'error': error, 'siguiente': destino})
 
@@ -195,4 +197,42 @@ def nueva_mascota(request):
             return redirect('perfil')
 
     contexto = {'errores': errores, 'datos': datos, 'especies': Mascota.ESPECIES}
+    return render(request, 'app_usuarios/mascota_form.html', contexto)
+
+
+@login_required
+def editar_mascota(request, id):
+    mascota = Mascota.objects.get(id=id, propietario=request.user)
+
+    datos = {
+        'nombre': mascota.nombre,
+        'especie': mascota.especie,
+        'raza': mascota.raza,
+        'edad_anios': mascota.edad_anios
+    }
+
+    errores = []
+
+    if request.method == 'POST':
+        datos = {campo: request.POST.get(campo, '').strip() for campo in CAMPOS_MASCOTA}
+        errores = errores_de_mascota(datos)
+
+        if not errores:
+            mascota.nombre = datos['nombre']
+            mascota.especie = datos['especie']
+            mascota.raza = datos['raza']
+            mascota.edad_anios = int(datos['edad_anios'])
+
+            mascota.save()
+
+            messages.success(request, 'Mascota actualizada correctamente.')
+            return redirect('perfil')
+
+    contexto = {
+        'errores': errores,
+        'datos': datos,
+        'especies': Mascota.ESPECIES,
+        'editar': True
+    }
+
     return render(request, 'app_usuarios/mascota_form.html', contexto)

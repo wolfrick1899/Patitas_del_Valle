@@ -39,8 +39,12 @@ def validar_cita(servicio, mascota, fecha_texto):
 
     fecha_hora = timezone.make_aware(sin_zona)
 
-    if fecha_hora < timezone.now() + timedelta(hours=1):
+    
+    if fecha_hora <= timezone.now():
+        errores.append('No puede seleccionar una fecha u hora que ya pasó.')
+    elif fecha_hora < timezone.now() + timedelta(hours=1):
         errores.append('La cita debe programarse con al menos una hora de anticipación.')
+
     if fecha_hora.weekday() == DIA_CERRADO:
         errores.append('No atendemos los domingos. Elija de lunes a sábado.')
     if not HORA_APERTURA <= fecha_hora.hour < HORA_CIERRE:

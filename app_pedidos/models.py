@@ -37,7 +37,7 @@ class DetallePedido(models.Model):
     pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="detalles")
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT, null=True, blank=True)
     servicio = models.ForeignKey(Servicio, on_delete=models.PROTECT, null=True, blank=True)
-    cita = models.ForeignKey('app_agenda.Cita', on_delete=models.PROTECT, null=True, blank=True)
+    cita = models.ForeignKey('app_agenda.Cita', on_delete=models.SET_NULL, null=True, blank=True)
     nombre_producto = models.CharField(max_length=120)
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
     cantidad = models.PositiveIntegerField(validators=[MinValueValidator(1)])
